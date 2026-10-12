@@ -3,8 +3,10 @@ import type { ICartItem } from "../../types";
 import { useCartStore } from "../../store/useCartStore";
 import { Trash } from "react-bootstrap-icons";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 const CartItem = (props: ICartItem) => {
+  const { t } = useTranslation();
   const changeCart = useCartStore((state) => state.changeCart);
 
   const handleQuantityChange = useCartStore(
@@ -34,7 +36,7 @@ const CartItem = (props: ICartItem) => {
       <div className="cart-list-info">
         <h3>{props.title}</h3>
         <div>
-          <span>Price: $</span>
+          <span>{t("price")}: $</span>
           <span>{discountedPrice}</span>
         </div>
         {/* <div>Items in stock: {props.countInStock}</div> */}
@@ -55,6 +57,7 @@ const CartItem = (props: ICartItem) => {
           }
           disabled={isFetched || props.quantity <= 1}
           className="quantity-btn"
+          aria-label={t("decreaseQuantity")}
           type="button"
         >
           −
@@ -74,15 +77,24 @@ const CartItem = (props: ICartItem) => {
           }
           disabled={isFetched || props.quantity >= props.countInStock}
           className="quantity-btn"
+          aria-label={t("increaseQuantity")}
           type="button"
         >
           +
         </button>
       </div>
 
-      <div className="summary">Total: ${discountedPrice * props.quantity}</div>
+      <div className="summary">
+        {t("total")}: ${discountedPrice * props.quantity}
+      </div>
       <div className="cart-list-delete-button">
-        <div className="trash-button" onClick={onDeleteClick}>
+        <div
+          className="trash-button"
+          onClick={onDeleteClick}
+          role="button"
+          aria-label={t("removeFromCart", { title: props.title })}
+          tabIndex={0}
+        >
           <Trash size={35} color="currentColor" />
         </div>
       </div>

@@ -5,6 +5,7 @@ import type { IProduct } from "../../types";
 import { useCategoryStore } from "../../store/useCategoryStore";
 import Slider from "rc-slider";
 import "rc-slider/assets/index.css";
+import { useTranslation } from "react-i18next";
 
 const roundToCents = (value: number) => Math.round(value * 100) / 100;
 
@@ -28,6 +29,7 @@ const getInitialPage = () => {
 };
 
 const ProductsPage = () => {
+  const { t } = useTranslation();
   const [allProducts, setAllProducts] = useState<IProduct[]>([]);
   const [allCategories, setAllCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>(
@@ -139,6 +141,10 @@ const ProductsPage = () => {
         localStorage.setItem("sortType", "price-desc");
         return priceWithDiscountB - priceWithDiscountA;
       }
+      if (sortType === "discount-desc") {
+        localStorage.setItem("sortType", "discount-desc");
+        return b.discount - a.discount;
+      }
       return 0;
     });
   }, [allProducts, searchQuery, selectedCategory, sortType, filterRange]);
@@ -217,6 +223,10 @@ const ProductsPage = () => {
   };
 
   const clearAllFilters = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
     setSearchQuery("");
     setSelectedCategory("All");
     setSortType("default");
@@ -238,10 +248,20 @@ const ProductsPage = () => {
           className="sort-button"
           onClick={() => {
             handlePage(1);
+            setSortType("discount-desc");
+          }}
+        >
+          {t("biggestDiscountFirst")}
+        </button>
+        <button
+          type="button"
+          className="sort-button"
+          onClick={() => {
+            handlePage(1);
             setSortType("price-asc");
           }}
         >
-          From cheap to expensive
+          {t("cheapFirst")}
         </button>
         <button
           type="button"
@@ -251,11 +271,11 @@ const ProductsPage = () => {
             setSortType("price-desc");
           }}
         >
-          From expensive to cheap
+          {t("expensiveFirst")}
         </button>
         <div className="filter-price">
           <div className="price-range-control">
-            <label className="sidebar-filter-label">Price range</label>
+            <label className="sidebar-filter-label">{t("priceRange")}</label>
             <div className="price-spans">
               <span>{Math.round(range[0])}</span>
               <span>-</span>
@@ -275,18 +295,18 @@ const ProductsPage = () => {
         </div>
         <div className="filter-category">
           <label className="sidebar-filter-label" htmlFor="category">
-            Category
+            {t("category")}
           </label>
           <select
             id="category"
             value={selectedCategory}
             onChange={handleCategoryChange}
           >
-            <option value="All">All</option>
+            <option value="All">{t("all")}</option>
             {allCategories?.map((category) => {
               return (
                 <option key={crypto.randomUUID()} value={category}>
-                  {category}
+                  {category.toUpperCase()}
                 </option>
               );
             })}
@@ -296,13 +316,13 @@ const ProductsPage = () => {
           className="product-search-input"
           id="product-search-input"
           type="search"
-          placeholder="Search products"
-          aria-label="Search products"
+          placeholder={t("searchProducts")}
+          aria-label={t("searchProducts")}
           value={searchQuery}
           onChange={handleSearchChange}
         />
         <button className="clear-filters-button" onClick={clearAllFilters}>
-          Clear all filters
+          {t("clearFilters")}
         </button>
       </div>
       <div className="products-container">

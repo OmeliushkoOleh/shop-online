@@ -4,8 +4,12 @@ import { useParams } from "react-router-dom";
 import type { IProduct } from "../../types";
 import { useCartStore } from "../../store/useCartStore";
 import { useFavoriteStore } from "../../store/useFavoriteStore";
+import { useTranslation } from "react-i18next";
+import { useAuthStore } from "../../store/authStore";
 
 const ProductPage = () => {
+  const { t } = useTranslation();
+  const user = useAuthStore((state) => state.user);
   const addToFavorite = useFavoriteStore((state) => state.addToFavorite);
   const addNewProductToCart = useCartStore(
     (state) => state.addNewProductToCart,
@@ -51,26 +55,28 @@ const ProductPage = () => {
                   </span>
                 )}
               </div>
-              <div className="buttons">
-                {productInfo.countInStock && productInfo.countInStock > 0 ? (
+              {user && (
+                <div className="buttons">
+                  {productInfo.countInStock && productInfo.countInStock > 0 ? (
+                    <button
+                      onClick={() => {
+                        addNewProductToCart(productInfo.id);
+                      }}
+                    >
+                      {t("toCart")}
+                    </button>
+                  ) : (
+                    ""
+                  )}
                   <button
-                    onClick={() => {
-                      addNewProductToCart(productInfo.id);
+                    onClick={(e) => {
+                      addToFavorite(productInfo.id);
                     }}
                   >
-                    To Cart
+                    {t("toFavorite")}
                   </button>
-                ) : (
-                  ""
-                )}
-                <button
-                  onClick={(e) => {
-                    addToFavorite(productInfo.id);
-                  }}
-                >
-                  To favorite
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

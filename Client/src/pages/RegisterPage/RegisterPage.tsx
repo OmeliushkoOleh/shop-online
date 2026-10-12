@@ -15,31 +15,30 @@ import {
   LockFill,
   CaretRight,
 } from "react-bootstrap-icons";
+import { useTranslation } from "react-i18next";
 
 const svgColor = "black";
 const registerSchema = z.object({
-  name: z.string().min(2, "Имя должно содержать минимум 2 символа"),
+  name: z.string().min(2, "nameMinLength"),
 
-  email: z
-    .string()
-    .min(1, "Email required")
-    .email("Неверный формат Email адреса"),
+  email: z.string().min(1, "emailRequired").email("invalidEmail"),
 
   phone: z
     .string()
-    .min(1, "Телефон обязателен")
+    .min(1, "phoneRequired")
     .refine((val) => isValidPhoneNumber(val), {
-      message: "Некорректный номер телефона",
+      message: "invalidPhone",
     }),
 
   password: z
     .string()
-    .min(6, "Пароль должен быть не менее 6 символов")
-    .regex(/[A-Z]/, "Пароль должен содержать хотя бы одну заглавную букву")
-    .regex(/[0-9]/, "Пароль должен содержать хотя бы одну цифру"),
+    .min(6, "passwordMinLength")
+    .regex(/[A-Z]/, "passwordUppercase")
+    .regex(/[0-9]/, "passwordNumber"),
 });
 
 export const RegisterPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const user = useAuthStore((state) => state.user);
@@ -92,53 +91,53 @@ export const RegisterPage = () => {
   return (
     <div className="register">
       <form className="reg-form" onSubmit={handleSubmit(onSubmit)} style={{}}>
-        <h2>Registration</h2>
+        <h2>{t("signUp")}</h2>
         <Link className="link" to="/login">
           <div className="caret-right-div">
-            To Sign In
+            {t("toSignIn")}
             <CaretRight size={25} color={svgColor} />
           </div>
         </Link>
 
         <div className="row-div">
-          <div className="input-title">Your Email</div>
+          <div className="input-title">{t("yourEmail")}</div>
           <div className="input-div">
             <span></span>
             <input
               {...register("email")}
               type="email"
-              placeholder="Email *"
+              placeholder={t("emailPlaceholder")}
               autoComplete="email"
             />
           </div>
-          {errors.email && <p>{errors.email.message}</p>}
+          {errors.email && <p>{t(errors.email.message ?? "")}</p>}
         </div>
 
         <div className="row-div">
-          <div className="input-title">Password</div>
+          <div className="input-title">{t("password")}</div>
           <div className="input-div">
             <span></span>
             <input
               {...register("password")}
               type="password"
-              placeholder="Password *"
+              placeholder={t("passwordPlaceholder")}
               autoComplete="new-password"
             />
           </div>
-          {errors.password && <p>{errors.password.message}</p>}
+          {errors.password && <p>{t(errors.password.message ?? "")}</p>}
         </div>
 
         <div className="row-div">
-          <div className="input-title">Your Name</div>
+          <div className="input-title">{t("yourName")}</div>
           <div className="input-div">
             <span></span>
-            <input {...register("name")} placeholder="Name *" />
+            <input {...register("name")} placeholder={t("namePlaceholder")} />
           </div>
-          {errors.name && <p>{errors.name.message}</p>}
+          {errors.name && <p>{t(errors.name.message ?? "")}</p>}
         </div>
 
         <div className="row-div">
-          <div className="input-title">Your Phone</div>
+          <div className="input-title">{t("yourPhone")}</div>
           <div className="input-div">
             <span className="telephone-style-span"></span>
             <PhoneInput
@@ -147,14 +146,14 @@ export const RegisterPage = () => {
               onChange={(val) =>
                 setValue("phone", val || "", { shouldValidate: true })
               }
-              placeholder="Phone *"
+              placeholder={t("phonePlaceholder")}
             />
           </div>
-          {errors.phone && <p>{errors.phone.message}</p>}
+          {errors.phone && <p>{t(errors.phone.message ?? "")}</p>}
         </div>
 
         <button type="submit" className="submit-button" disabled={isSubmitting}>
-          {"Sign Up"}
+          {t("signUp")}
         </button>
       </form>
     </div>

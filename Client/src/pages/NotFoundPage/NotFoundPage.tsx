@@ -1,11 +1,8 @@
-import * as React from "react";
+import { useTranslation } from "react-i18next";
 
-type NotFoundPageProps = {
-  //
-};
-
-const NotFoundPage: React.FC<any> = () => {
-  return <div>NotFoundPage</div>;
+const NotFoundPage = () => {
+  const { t } = useTranslation();
+  return <div>{t("notFound")}</div>;
 };
 
 export default NotFoundPage;

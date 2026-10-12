@@ -1,8 +1,10 @@
 import "./FavoritePage.css";
 import { useFavoriteStore } from "../../store/useFavoriteStore";
 import FavoriteItem from "../../components/FavoriteItem";
+import { useTranslation } from "react-i18next";
 
 const FavoritePage = () => {
+  const { t } = useTranslation();
   const favoriteArr = useFavoriteStore((state) => state.favorite);
 
   return (
@@ -13,9 +15,7 @@ const FavoritePage = () => {
         })
       ) : (
         <div>
-          <h2 style={{ marginTop: "50px" }}>
-            Your Favorite is currently empty.
-          </h2>
+          <h2 style={{ marginTop: "50px" }}>{t("favoriteEmpty")}</h2>
         </div>
       )}
     </div>

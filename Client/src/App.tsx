@@ -1,5 +1,5 @@
 import "./App.css";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { TopBar, Footer } from "./components";
 import { useEffect } from "react";
 import {
@@ -40,8 +40,26 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/product/:id" element={<ProductPage />} />
-          <Route path="/favorite" element={<FavoritePage />} />
-          <Route path="/cart" element={<CartPage />} />
+          <Route
+            path="/favorite"
+            element={
+              loading ? null : user ? (
+                <FavoritePage />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
+          <Route
+            path="/cart"
+            element={
+              loading ? null : user ? (
+                <CartPage />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
           <Route path="/orders" element={<OrdersPage />} />
 
           <Route path="/register" element={<RegisterPage />} />

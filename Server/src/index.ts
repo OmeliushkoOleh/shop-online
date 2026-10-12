@@ -26,6 +26,503 @@ app.use(express.json());
 
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
+type CheckoutItemRequest = { productId: number; quantity: number };
+type OrderItemSnapshot = {
+  product_id: number;
+  title: string;
+  quantity: number;
+  unit_price: number;
+};
+
+const getAuthenticatedUserId = async (authorization?: string) => {
+  const accessToken = authorization?.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length)
+    : null;
+  if (!accessToken) return null;
+
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  return error ? null : (data.user?.id ?? null);
+};
+
+const getAuthenticatedAdminId = async (authorization?: string) => {
+  const userId = await getAuthenticatedUserId(authorization);
+  if (!userId) return null;
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .single();
+  if (error) throw error;
+
+  return profile.role === "admin" || profile.role === "superAdmin"
+    ? userId
+    : null;
+};
+
+const getAuthenticatedStaffId = async (authorization?: string) => {
+  const userId = await getAuthenticatedUserId(authorization);
+  if (!userId) return null;
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .single();
+  if (error) throw error;
+
+  return ["admin", "superAdmin", "manager"].includes(profile.role)
+    ? userId
+    : null;
+};
+
+const validateCheckoutItems = async (items: unknown) => {
+  if (
+    !Array.isArray(items) ||
+    items.length === 0 ||
+    !items.every(
+      (item): item is CheckoutItemRequest =>
+        Number.isInteger(item?.productId) &&
+        item.productId > 0 &&
+        Number.isInteger(item?.quantity) &&
+        item.quantity > 0,
+    )
+  ) {
+    return { error: "Корзина пуста или содержит некорректные товары" };
+  }
+
+  const productIds = items.map((item) => item.productId);
+  if (new Set(productIds).size !== productIds.length) {
+    return { error: "В корзине есть повторяющиеся товары" };
+  }
+
+  const { data: products, error } = await supabase
+    .from("products")
+    .select("id, title, price, discount, countInStock")
+    .in("id", productIds);
+  if (error) throw error;
+
+  const productsById = new Map(
+    (products ?? []).map((product) => [product.id, product]),
+  );
+  const unavailableItems = items.flatMap((item) => {
+    const product = productsById.get(item.productId);
+    if (!product || product.countInStock < item.quantity) {
+      return [
+        {
+          productId: item.productId,
+          title: product?.title ?? "Товар удалён",
+          available: product?.countInStock ?? 0,
+          requested: item.quantity,
+        },
+      ];
+    }
+    return [];
+  });
+
+  if (unavailableItems.length > 0) {
+    return { unavailableItems };
+  }
+
+  const orderItems: OrderItemSnapshot[] = items.map((item) => {
+    const product = productsById.get(item.productId)!;
+    return {
+      product_id: product.id,
+      title: product.title,
+      quantity: item.quantity,
+      unit_price: Math.round(product.price * (1 - product.discount / 100)),
+    };
+  });
+
+  return {
+    orderItems,
+    stockUpdates: items.map((item) => ({
+      productId: item.productId,
+      quantity: item.quantity,
+      available: productsById.get(item.productId)!.countInStock,
+    })),
+    total: orderItems.reduce(
+      (sum, item) => sum + item.unit_price * item.quantity,
+      0,
+    ),
+  };
+};
+
+app.post("/validate_order", async (req, res) => {
+  try {
+    const userId = await getAuthenticatedUserId(req.header("Authorization"));
+    if (!userId) {
+      return res
+        .status(401)
+        .json({ error: "Войдите в аккаунт для оформления заказа" });
+    }
+
+    const result = await validateCheckoutItems(req.body.items);
+    if ("error" in result) return res.status(400).json(result);
+    if ("unavailableItems" in result) {
+      return res.status(409).json({
+        error: "Некоторые товары отсутствуют или их недостаточно на складе",
+        unavailableItems: result.unavailableItems,
+      });
+    }
+
+    return res.json({
+      available: true,
+      message: "Все товары есть в наличии",
+    });
+  } catch (error) {
+    console.error("Ошибка проверки заказа:", error);
+    return res
+      .status(500)
+      .json({ error: "Не удалось проверить наличие товаров" });
+  }
+});
+
+app.post("/create_order", async (req, res) => {
+  try {
+    const userId = await getAuthenticatedUserId(req.header("Authorization"));
+    if (!userId) {
+      return res
+        .status(401)
+        .json({ error: "Войдите в аккаунт для оформления заказа" });
+    }
+
+    const recipientName =
+      typeof req.body.recipientName === "string"
+        ? req.body.recipientName.trim()
+        : "";
+    const phone =
+      typeof req.body.phone === "string" ? req.body.phone.trim() : "";
+    const deliveryAddress =
+      typeof req.body.deliveryAddress === "string"
+        ? req.body.deliveryAddress.trim()
+        : "";
+    const paymentMethod = req.body.paymentMethod;
+
+    if (
+      recipientName.length < 2 ||
+      recipientName.length > 120 ||
+      phone.length < 7 ||
+      phone.length > 20 ||
+      !/^\+?[0-9\s()-]{7,20}$/.test(phone) ||
+      deliveryAddress.length < 5 ||
+      deliveryAddress.length > 500 ||
+      !["card", "cash"].includes(paymentMethod)
+    ) {
+      return res
+        .status(400)
+        .json({ error: "Проверьте данные получателя и доставки" });
+    }
+
+    const result = await validateCheckoutItems(req.body.items);
+    if ("error" in result) return res.status(400).json(result);
+    if ("unavailableItems" in result) {
+      return res.status(409).json({
+        error: "Некоторые товары отсутствуют или их недостаточно на складе",
+        unavailableItems: result.unavailableItems,
+      });
+    }
+
+    const { data: order, error } = await supabase
+      .from("orders")
+      .insert({
+        user_id: userId,
+        recipient_name: recipientName,
+        phone,
+        delivery_address: deliveryAddress,
+        payment_method: paymentMethod,
+        items: result.orderItems,
+        total: result.total,
+        status: "pending",
+        isChecked: false,
+        isProcessed: false,
+      })
+      .select("id")
+      .single();
+
+    if (error) throw error;
+    const stockResults = await Promise.all(
+      result.stockUpdates.map((item) =>
+        supabase
+          .from("products")
+          .update({ countInStock: item.available - item.quantity })
+          .eq("id", item.productId),
+      ),
+    );
+    const stockUpdateError = stockResults.find((result) => result.error)?.error;
+    if (stockUpdateError) throw stockUpdateError;
+
+    const { error: cartDeleteError } = await supabase
+      .from("cart_items")
+      .delete()
+      .in("user_id", [userId, JSON.stringify(userId)]);
+    if (cartDeleteError) throw cartDeleteError;
+
+    return res.status(201).json({
+      message: "Заказ успешно оформлен",
+      orderId: order.id,
+    });
+  } catch (error) {
+    console.error("Ошибка создания заказа:", error);
+    return res.status(500).json({ error: "Не удалось сохранить заказ" });
+  }
+});
+
+app.get("/get_my_orders", async (req, res) => {
+  try {
+    const userId = await getAuthenticatedUserId(req.header("Authorization"));
+    if (!userId) {
+      return res
+        .status(401)
+        .json({ error: "Войдите в аккаунт для просмотра заказов" });
+    }
+
+    const { data: orders, error } = await supabase
+      .from("orders")
+      .select(
+        "id, created_at, recipient_name, phone, delivery_address, items, total, status",
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+    return res.json({ orders });
+  } catch (error) {
+    console.error("Ошибка получения заказов:", error);
+    return res
+      .status(500)
+      .json({ error: "Не удалось загрузить историю заказов" });
+  }
+});
+
+app.get("/get_my_shopping_data", async (req, res) => {
+  try {
+    const userId = await getAuthenticatedUserId(req.header("Authorization"));
+    if (!userId) {
+      return res.status(401).json({ error: "Требуется авторизация" });
+    }
+
+    const [cartResult, favoritesResult] = await Promise.all([
+      supabase
+        .from("cart_items")
+        .select(
+          "id, quantity, product_id, products (title, price, discount, imageUrl, countInStock)",
+        )
+        .eq("user_id", userId),
+      supabase
+        .from("favorites_items")
+        .select(
+          "id, product_id, products (title, price, discount, imageUrl, countInStock)",
+        )
+        .eq("user_id", userId),
+    ]);
+
+    if (cartResult.error) throw cartResult.error;
+    if (favoritesResult.error) throw favoritesResult.error;
+
+    const cart = (cartResult.data ?? []).map(({ products, ...item }) => ({
+      ...item,
+      ...products,
+    }));
+    const favorite = (favoritesResult.data ?? []).map(
+      ({ products, ...item }) => ({
+        ...item,
+        ...products,
+      }),
+    );
+
+    return res.json({ cart, favorite });
+  } catch (error) {
+    console.error("Ошибка загрузки корзины и избранного:", error);
+    return res.status(500).json({
+      error: "Не удалось загрузить корзину и избранное",
+    });
+  }
+});
+
+app.get("/admin/orders", async (req, res) => {
+  try {
+    const staffId = await getAuthenticatedStaffId(req.header("Authorization"));
+    if (!staffId) return res.status(403).json({ error: "Недостаточно прав" });
+
+    const { data: orders, error } = await supabase
+      .from("orders")
+      .select(
+        "id, created_at, recipient_name, phone, delivery_address, payment_method, items, total, status, isChecked, isProcessed, processedAt, processedBy",
+      )
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+
+    return res.json({ orders });
+  } catch (error) {
+    console.error("Ошибка получения заказов для администратора:", error);
+    return res.status(500).json({ error: "Не удалось загрузить заказы" });
+  }
+});
+
+app.patch("/admin/users/role", async (req, res) => {
+  try {
+    const adminId = await getAuthenticatedAdminId(req.header("Authorization"));
+    if (!adminId) return res.status(403).json({ error: "Недостаточно прав" });
+
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const role = req.body.role;
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      (role !== "manager" && role !== "user")
+    ) {
+      return res.status(400).json({ error: "Укажите корректный email и роль" });
+    }
+
+    let targetUser = null;
+    for (let page = 1; page <= 100; page += 1) {
+      const { data, error } = await supabase.auth.admin.listUsers({
+        page,
+        perPage: 1000,
+      });
+      if (error) throw error;
+
+      targetUser =
+        data.users.find(
+          (candidate) => candidate.email?.toLowerCase() === email,
+        ) ?? null;
+      if (targetUser || data.users.length < 1000) break;
+    }
+
+    if (!targetUser) {
+      return res
+        .status(404)
+        .json({ error: "Пользователь с таким email не найден" });
+    }
+    if (targetUser.id === adminId) {
+      return res
+        .status(400)
+        .json({ error: "Нельзя изменить собственную роль" });
+    }
+
+    const { data: updatedProfile, error: updateError } = await supabase
+      .from("profiles")
+      .update({ role })
+      .eq("id", targetUser.id)
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw updateError;
+
+    if (!updatedProfile) {
+      const { error: insertError } = await supabase
+        .from("profiles")
+        .insert({ id: targetUser.id, role });
+      if (insertError) throw insertError;
+    }
+
+    return res.json({ email, role });
+  } catch (error) {
+    console.error("Ошибка назначения роли:", error);
+    return res
+      .status(500)
+      .json({ error: "Не удалось изменить роль пользователя" });
+  }
+});
+
+app.get("/admin/orders/unread-count", async (req, res) => {
+  try {
+    const staffId = await getAuthenticatedStaffId(req.header("Authorization"));
+    if (!staffId) return res.status(403).json({ error: "Недостаточно прав" });
+
+    const { count, error } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("isChecked", false);
+    if (error) throw error;
+
+    return res.json({ count: count ?? 0 });
+  } catch (error) {
+    console.error("Ошибка подсчёта новых заказов:", error);
+    return res
+      .status(500)
+      .json({ error: "Не удалось получить количество новых заказов" });
+  }
+});
+
+app.patch("/admin/orders/:id", async (req, res) => {
+  try {
+    const staffId = await getAuthenticatedStaffId(req.header("Authorization"));
+    if (!staffId) return res.status(403).json({ error: "Недостаточно прав" });
+
+    const orderId = Number(req.params.id);
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return res.status(400).json({ error: "Некорректный номер заказа" });
+    }
+
+    const updates: {
+      isChecked?: boolean;
+      isProcessed?: boolean;
+      processedAt?: string | null;
+      processedBy?: string | null;
+    } = {};
+    if (Object.hasOwn(req.body, "isChecked")) {
+      if (req.body.isChecked !== true) {
+        return res
+          .status(400)
+          .json({ error: "Некорректное состояние просмотра" });
+      }
+      updates.isChecked = true;
+    }
+    if (Object.hasOwn(req.body, "isProcessed")) {
+      if (typeof req.body.isProcessed !== "boolean") {
+        return res.status(400).json({ error: "Некорректное состояние заказа" });
+      }
+      updates.isProcessed = req.body.isProcessed;
+      if (req.body.isProcessed) {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("name")
+          .eq("id", staffId)
+          .maybeSingle();
+        if (profileError) throw profileError;
+
+        let processorName =
+          typeof profile?.name === "string" ? profile.name.trim() : "";
+        if (!processorName) {
+          const { data: authUser, error: authUserError } =
+            await supabase.auth.admin.getUserById(staffId);
+          if (authUserError) throw authUserError;
+          processorName =
+            (authUser.user.user_metadata.name as string | undefined)?.trim() ||
+            authUser.user.email ||
+            staffId;
+        }
+
+        updates.processedAt = new Date().toISOString();
+        updates.processedBy = processorName;
+      } else {
+        updates.processedAt = null;
+        updates.processedBy = null;
+      }
+    }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: "Нет данных для обновления" });
+    }
+
+    const { data: order, error } = await supabase
+      .from("orders")
+      .update(updates)
+      .eq("id", orderId)
+      .select("id, isChecked, isProcessed, processedAt, processedBy")
+      .maybeSingle();
+    if (error) throw error;
+    if (!order) return res.status(404).json({ error: "Заказ не найден" });
+
+    return res.json({ order });
+  } catch (error) {
+    console.error("Ошибка обновления заказа:", error);
+    return res.status(500).json({ error: "Не удалось обновить заказ" });
+  }
+});
+
 app.get("/get_categories", async (req, res) => {
   try {
     const { data, error } = await supabase

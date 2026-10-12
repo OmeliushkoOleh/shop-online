@@ -44,7 +44,7 @@
   box-sizing: border-box;
   text-align: center;
   cursor: pointer;
-  background: var(--sidebar-control-background);
+  background: #e9e9e9;
   color: var(--sidebar-control-color);
   font: inherit;
   user-select: none;
@@ -87,7 +87,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background-color: aqua;
+  background-color: #1e88e5;
   align-items: center;
   justify-content: center;
   border: none;
@@ -112,16 +112,16 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background-color: aqua;
+  background-color: #1e88e5;
   color: black;
   font-size: 25px;
   align-items: center;
   justify-content: center;
 }
 .current-page {
-  outline: 4px solid rgb(16, 107, 255);
-  background-color: rgb(16, 107, 255) !important;
-  filter: brightness(1.5);
+  outline: 4px solid rgb(16, 195, 255);
+  outline-offset: -1px;
+  background-color: rgb(16, 195, 255);
 }
 
 .products-container {
@@ -167,7 +167,7 @@ body.light .product-page-left-bar {
   border: 1px solid var(--sidebar-control-border);
   border-radius: var(--sidebar-control-radius);
   box-sizing: border-box;
-  background: var(--sidebar-control-background);
+  background: #e9e9e9;
   color: var(--sidebar-control-color);
   font: inherit;
 }
@@ -201,7 +201,7 @@ body.light .product-page-left-bar {
   padding: 8px 12px;
   border: 1px solid var(--sidebar-control-border);
   border-radius: var(--sidebar-control-radius);
-  background: var(--sidebar-control-background);
+  background: #e9e9e9;
   color: var(--sidebar-control-color);
 }
 
@@ -211,7 +211,7 @@ body.light .product-page-left-bar {
   top: 80px;
   width: 200px;
   height: fit-content;
-  background-color: rgb(255, 255, 255);
+
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
@@ -255,6 +255,7 @@ body.light .product-page-left-bar {
 }
 
 .sidebar-filter-label {
+  text-align: center;
   display: block;
   margin-bottom: 8px;
   font-weight: 600;

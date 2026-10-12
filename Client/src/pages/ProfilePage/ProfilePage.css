@@ -1,26 +1,36 @@
 .profile-page {
-  width: 600px;
+  width: min(920px, calc(100vw - 32px));
   display: flex;
 }
 
+.profile-content {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
 .profile-form {
-  width: 600px;
+  width: 100%;
+  max-width: 620px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
 .profile-field {
+  min-height: 40px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  justify-content: center;
 }
 
 .profile-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .profile-row label {
@@ -30,17 +40,222 @@
 
 .profile-row span {
   min-width: 140px;
+  flex: 1;
 }
 
 .profile-row input {
-  min-width: 180px;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font-size: 1rem;
+}
+
+.profile-row input:focus {
+  border-color: #1e88e5;
+  outline: 2px solid rgb(30 136 229 / 18%);
 }
 
 .profile-row button {
   margin-left: 0;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #1e88e5;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.profile-row button:hover:not(:disabled) {
+  background: #1976d2;
+}
+
+.profile-row button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.profile-row button:focus-visible {
+  outline: 2px solid #145ca8;
+  outline-offset: 2px;
+}
+
+.profile-row button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .error-text {
   color: #d93025;
   font-size: 12px;
+}
+.orders-title {
+  position: sticky;
+  top: 0px;
+  z-index: 1;
+  background: #fff;
+  color: #202124;
+  padding-bottom: 10px;
+}
+
+body.dark .orders-title {
+  background: #212121;
+  color: #f1f4f8;
+}
+.profile-orders {
+  height: 1000px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+.profile-page-email {
+  margin-top: 20px;
+}
+.profile-orders h2 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.orders-message {
+  color: #667085;
+}
+
+.profile-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-order {
+  padding: 18px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+}
+
+body.dark .profile-order {
+  border-color: #424b59;
+  background: #202833;
+}
+
+.profile-order-header,
+.profile-order-items li,
+.profile-order-total {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile-order-header time {
+  color: #667085;
+  font-size: 14px;
+  text-align: right;
+}
+
+body.dark .profile-order-header time,
+body.dark .orders-message {
+  color: #b4bfce;
+}
+
+.profile-order-recipient {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.profile-order-recipient div {
+  min-width: 0;
+}
+
+.profile-order-recipient dt {
+  margin-bottom: 4px;
+  color: #667085;
+  font-size: 13px;
+}
+
+body.dark .profile-order-recipient dt {
+  color: #b4bfce;
+}
+
+.profile-order-recipient dd {
+  overflow-wrap: anywhere;
+}
+
+.profile-order-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid #eaecf0;
+  border-bottom: 1px solid #eaecf0;
+  list-style: none;
+}
+
+body.dark .profile-order-items {
+  border-color: #424b59;
+}
+
+.profile-order-items li {
+  align-items: center;
+}
+
+.profile-order-product {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.profile-order-product strong {
+  overflow-wrap: anywhere;
+}
+
+.profile-order-product small {
+  color: #667085;
+}
+
+body.dark .profile-order-product small {
+  color: #b4bfce;
+}
+
+.profile-order-total {
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 14px;
+  color: #1e88e5;
+  font-size: 18px;
+}
+
+@media (max-width: 560px) {
+  .profile-content {
+    gap: 26px;
+  }
+
+  .profile-row span {
+    min-width: 0;
+  }
+
+  .profile-order {
+    padding: 14px;
+  }
+
+  .profile-order-recipient {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .profile-order-header {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .profile-order-header time {
+    text-align: left;
+  }
 }

@@ -4,8 +4,10 @@ import { Trash } from "react-bootstrap-icons";
 import { useCartStore } from "../../store/useCartStore";
 import { useFavoriteStore } from "../../store/useFavoriteStore";
 import { useNavigate, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 const FavoriteItem = (props: IFavoriteItem) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const discountedPrice = Math.round(props.price * (1 - props.discount / 100));
   const deleteFromFavorite = useFavoriteStore(
@@ -42,13 +44,21 @@ const FavoriteItem = (props: IFavoriteItem) => {
               addNewProductToCart(props.product_id);
             }}
           >
-            Add to cart
+            {t("addToCart")}
           </button>
         ) : (
-          <div>Out Of Stock</div>
+          <button
+            disabled={true}
+            onClick={() => {
+              console.log("sdf");
+            }}
+          >
+            {t("outOfStock")}
+          </button>
         )}
         <div
           className="trash-button"
+          aria-label={t("removeFromFavorites", { title: props.title })}
           onClick={(e) => {
             e.stopPropagation();
             deleteFromFavorite(props.id); // записать именно айди который первый

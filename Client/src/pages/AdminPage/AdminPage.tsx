@@ -1,7 +1,47 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../../store/authStore";
+import { useAuthStore } from "../../store/authStore";
 import type { IProduct } from "../../types";
+import { useTranslation } from "react-i18next";
 import "./AdminPage.css";
+
+type OrderItemSnapshot = {
+  product_id: number;
+  title: string;
+  quantity: number;
+  unit_price: number;
+};
+
+type AdminOrder = {
+  id: number;
+  created_at: string;
+  recipient_name: string;
+  phone: string;
+  delivery_address: string;
+  payment_method: string;
+  items: OrderItemSnapshot[];
+  total: number;
+  status: string;
+  isChecked: boolean;
+  isProcessed: boolean;
+  processedAt: string | null;
+  processedBy: string | null;
+};
+
+const formatOrderDate = (date: string, locale: string) => {
+  const dateWithTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(date)
+    ? date
+    : `${date}Z`;
+
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone:
+      locale === "uk-UA"
+        ? "Europe/Kyiv"
+        : Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }).format(new Date(dateWithTimezone));
+};
 
 type ProductForm = {
   title: string;
@@ -24,7 +64,21 @@ const initialForm: ProductForm = {
 };
 
 const AdminPage = () => {
+  const { t, i18n } = useTranslation();
+  const user = useAuthStore((state) => state.user);
+  const role = useAuthStore((state) => state.role);
+  const canManageProducts = role === "admin" || role === "superAdmin";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [activeView, setActiveView] = useState<"orders" | "products" | "roles">(
+    "orders",
+  );
+  const [roleEmail, setRoleEmail] = useState("");
+  const [roleToAssign, setRoleToAssign] = useState<"manager" | "user">(
+    "manager",
+  );
+  const [isAssigningRole, setIsAssigningRole] = useState(false);
+  const [roleFeedback, setRoleFeedback] = useState("");
+  const [roleError, setRoleError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<"add" | "edit" | "remove">("add");
   const [form, setForm] = useState<ProductForm>(initialForm);
@@ -39,13 +93,67 @@ const AdminPage = () => {
   const [deletingProductId, setDeletingProductId] = useState<number | null>(
     null,
   );
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [openedOrderId, setOpenedOrderId] = useState<number | null>(null);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
+
+  useEffect(() => {
+    if (
+      !user ||
+      (role !== "admin" && role !== "superAdmin" && role !== "manager")
+    ) {
+      setOrdersError(t("noAdminPermission"));
+      setIsLoadingOrders(false);
+      return;
+    }
+
+    let cancelled = false;
+    const loadOrders = async (showLoading = false) => {
+      if (showLoading && !cancelled) setIsLoadingOrders(true);
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) throw new Error(t("adminSignInRequired"));
+
+        const response = await fetch("http://localhost:5000/admin/orders", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const result: { orders?: AdminOrder[]; error?: string } =
+          await response.json();
+        if (!response.ok) {
+          throw new Error(result.error ?? t("ordersLoadFailed"));
+        }
+        if (cancelled) return;
+
+        setOrders(result.orders ?? []);
+        setOrdersError("");
+      } catch (error) {
+        if (!cancelled) {
+          setOrdersError(
+            error instanceof Error ? error.message : t("ordersLoadFailed"),
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoadingOrders(false);
+      }
+    };
+
+    void loadOrders(true);
+    const intervalId = window.setInterval(() => void loadOrders(), 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [user, role, t]);
 
   useEffect(() => {
     const loadCategories = async () => {
       try {
         const response = await fetch("http://localhost:5000/get_categories");
         if (!response.ok) {
-          throw new Error("Не удалось загрузить категории");
+          throw new Error(t("categoriesLoadFailed"));
         }
 
         const categories: string[] = await response.json();
@@ -56,7 +164,7 @@ const AdminPage = () => {
     };
 
     void loadCategories();
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!isOpen || (mode !== "remove" && mode !== "edit")) return;
@@ -68,7 +176,7 @@ const AdminPage = () => {
       try {
         const response = await fetch("http://localhost:5000/get_all_products");
         if (!response.ok) {
-          throw new Error("Не удалось загрузить список товаров");
+          throw new Error(t("productLoadFailed"));
         }
 
         const data: IProduct[] = await response.json();
@@ -76,7 +184,7 @@ const AdminPage = () => {
       } catch (error) {
         if (!cancelled) {
           console.error("Ошибка загрузки товаров:", error);
-          alert("Не удалось загрузить список товаров");
+          alert(t("productLoadFailed"));
         }
       } finally {
         if (!cancelled) setLoadingProducts(false);
@@ -87,7 +195,7 @@ const AdminPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, mode]);
+  }, [isOpen, mode, t]);
 
   const handleInputChange = (
     field: keyof ProductForm,
@@ -145,17 +253,17 @@ const AdminPage = () => {
     const finalCategory = getFinalCategory();
 
     if (!form.title.trim()) {
-      alert("Введите название товара");
+      alert(t("enterProductName"));
       return;
     }
 
     if (!form.image) {
-      alert("Загрузите картинку");
+      alert(t("uploadImage"));
       return;
     }
 
     if (!finalCategory) {
-      alert("Укажите категорию");
+      alert(t("specifyCategory"));
       return;
     }
 
@@ -176,7 +284,7 @@ const AdminPage = () => {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        throw new Error("Войдите в аккаунт администратора");
+        throw new Error(t("adminSignInRequired"));
       }
 
       const response = await fetch("http://localhost:5000/add_product", {
@@ -189,18 +297,16 @@ const AdminPage = () => {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Не удалось добавить товар");
+        throw new Error(result.error || t("productAddFailed"));
       }
 
-      alert("Товар успешно добавлен");
+      alert(t("productAdded"));
       setForm(initialForm);
       setCategoryMode("new");
       setIsOpen(false);
     } catch (error) {
       console.error("Ошибка при создании товара:", error);
-      alert(
-        error instanceof Error ? error.message : "Не удалось добавить товар",
-      );
+      alert(error instanceof Error ? error.message : t("productAddFailed"));
     } finally {
       setLoading(false);
     }
@@ -211,7 +317,7 @@ const AdminPage = () => {
 
     const finalCategory = getFinalCategory();
     if (!form.title.trim() || !finalCategory) {
-      alert("Введите название товара и укажите категорию");
+      alert(t("enterNameAndCategory"));
       return;
     }
 
@@ -232,7 +338,7 @@ const AdminPage = () => {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        throw new Error("Войдите в аккаунт администратора");
+        throw new Error(t("adminSignInRequired"));
       }
 
       const response = await fetch("http://localhost:5000/update_product", {
@@ -246,7 +352,7 @@ const AdminPage = () => {
         await response.json();
 
       if (!response.ok) {
-        throw new Error(updatedProduct.error || "Не удалось сохранить товар");
+        throw new Error(updatedProduct.error || t("productUpdateFailed"));
       }
 
       setProducts((current) =>
@@ -260,16 +366,15 @@ const AdminPage = () => {
       setCategoryMode("new");
     } catch (error) {
       console.error("Ошибка изменения товара:", error);
-      alert(
-        error instanceof Error ? error.message : "Не удалось сохранить товар",
-      );
+      alert(error instanceof Error ? error.message : t("productUpdateFailed"));
     } finally {
       setLoading(false);
     }
   };
 
   const deleteProduct = async (product: IProduct) => {
-    if (!window.confirm(`Удалить товар «${product.title}»?`)) return;
+    if (!window.confirm(t("confirmDeleteProduct", { title: product.title })))
+      return;
 
     setDeletingProductId(product.id);
     try {
@@ -278,7 +383,7 @@ const AdminPage = () => {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        throw new Error("Войдите в аккаунт администратора");
+        throw new Error(t("adminSignInRequired"));
       }
 
       const response = await fetch("http://localhost:5000/delete_product", {
@@ -292,7 +397,7 @@ const AdminPage = () => {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Не удалось удалить товар");
+        throw new Error(result.error || t("productDeleteFailed"));
       }
 
       setProducts((current) =>
@@ -300,9 +405,7 @@ const AdminPage = () => {
       );
     } catch (error) {
       console.error("Ошибка удаления товара:", error);
-      alert(
-        error instanceof Error ? error.message : "Не удалось удалить товар",
-      );
+      alert(error instanceof Error ? error.message : t("productDeleteFailed"));
     } finally {
       setDeletingProductId(null);
     }
@@ -313,6 +416,120 @@ const AdminPage = () => {
       .toLocaleLowerCase()
       .includes(productSearch.trim().toLocaleLowerCase()),
   );
+  const unreadOrderCount = orders.filter((order) => !order.isChecked).length;
+
+  const updateOrder = async (
+    orderId: number,
+    updates: { isChecked?: boolean; isProcessed?: boolean },
+  ) => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) throw new Error(t("adminSignInRequired"));
+
+    const response = await fetch(
+      `http://localhost:5000/admin/orders/${orderId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(updates),
+      },
+    );
+    const result: {
+      order?: Pick<AdminOrder, "id" | "isChecked" | "isProcessed">;
+      error?: string;
+    } = await response.json();
+    if (!response.ok || !result.order) {
+      throw new Error(result.error ?? t("orderUpdateFailed"));
+    }
+
+    setOrders((current) =>
+      current.map((order) =>
+        order.id === orderId ? { ...order, ...result.order } : order,
+      ),
+    );
+    window.dispatchEvent(new Event("admin-orders-updated"));
+  };
+
+  const toggleOrderDetails = async (order: AdminOrder) => {
+    if (openedOrderId === order.id) {
+      setOpenedOrderId(null);
+      return;
+    }
+
+    setOpenedOrderId(order.id);
+    if (!order.isChecked) {
+      try {
+        await updateOrder(order.id, { isChecked: true });
+      } catch (error) {
+        setOrdersError(
+          error instanceof Error ? error.message : t("orderCheckFailed"),
+        );
+      }
+    }
+  };
+
+  const markOrderProcessed = async (order: AdminOrder) => {
+    if (order.isProcessed) return;
+
+    try {
+      await updateOrder(order.id, { isProcessed: true });
+    } catch (error) {
+      setOrdersError(
+        error instanceof Error ? error.message : t("orderProcessFailed"),
+      );
+    }
+  };
+
+  const assignUserRole = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isAssigningRole) return;
+
+    const normalizedEmail = roleEmail.trim().toLowerCase();
+    setIsAssigningRole(true);
+    setRoleError("");
+    setRoleFeedback("");
+
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw new Error(t("adminSignInRequired"));
+
+      const response = await fetch("http://localhost:5000/admin/users/role", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: normalizedEmail, role: roleToAssign }),
+      });
+
+      if (!response.ok) {
+        if (response.status === 404) throw new Error(t("roleUserNotFound"));
+        if (response.status === 403) throw new Error(t("noAdminPermission"));
+        if (response.status === 400) throw new Error(t("roleChangeInvalid"));
+        throw new Error(t("roleAssignmentFailed"));
+      }
+
+      setRoleFeedback(
+        t("roleAssignmentSuccess", {
+          email: normalizedEmail,
+          role: t(roleToAssign === "manager" ? "managerRole" : "userRole"),
+        }),
+      );
+      setRoleEmail("");
+    } catch (error) {
+      setRoleError(
+        error instanceof Error ? error.message : t("roleAssignmentFailed"),
+      );
+    } finally {
+      setIsAssigningRole(false);
+    }
+  };
 
   const handleCategoryChange = (value: string) => {
     if (value === "add-new-category") {
@@ -336,226 +553,442 @@ const AdminPage = () => {
   return (
     <div className="admin-page">
       <div className="admin-page-top">
-        <button onClick={() => openModal("add")}>Add Product</button>
-        <button onClick={() => openModal("edit")}>Edit Product</button>
-        <button onClick={() => openModal("remove")}>Remove Product</button>
+        <button
+          className={activeView === "orders" ? "active" : ""}
+          onClick={() => setActiveView("orders")}
+        >
+          {t("orders")} <span>{unreadOrderCount}</span>
+        </button>
+        {canManageProducts && (
+          <button
+            className={activeView === "products" ? "active" : ""}
+            onClick={() => setActiveView("products")}
+          >
+            {t("products")}
+          </button>
+        )}
+        {role === "admin" && (
+          <button
+            className={activeView === "roles" ? "active" : ""}
+            type="button"
+            onClick={() => {
+              setRoleError("");
+              setRoleFeedback("");
+              setActiveView("roles");
+            }}
+          >
+            {t("manageRoles")}
+          </button>
+        )}
       </div>
 
-      {isOpen && (
-        <div className="admin-modal-backdrop">
-          <div className="admin-modal">
-            <h3>
-              {mode === "add"
-                ? "Add Product"
-                : mode === "edit"
-                ? "Edit Product"
-                : "Remove Product"}
-            </h3>
-
-            {mode === "remove" || (mode === "edit" && !selectedProduct) ? (
-              <div className="admin-remove-content">
-                <label htmlFor="product-search">
-                  {mode === "edit"
-                    ? "Choose a product to edit"
-                    : "Search by product name"}
-                </label>
-                <input
-                  id="product-search"
-                  type="search"
-                  value={productSearch}
-                  onChange={(event) => setProductSearch(event.target.value)}
-                  placeholder="Product name"
-                />
-
-                <div className="admin-product-list">
-                  {loadingProducts ? (
-                    <p>Loading products...</p>
-                  ) : filteredProducts.length > 0 ? (
-                    filteredProducts.map((product) => (
-                      <div className="admin-product-row" key={product.id}>
-                        <img src={product.imageUrl} alt="" />
-                        <div className="admin-product-details">
-                          <strong>{product.title}</strong>
-                          <span>{product.category}</span>
-                        </div>
-                        {mode === "edit" ? (
-                          <button
-                            className="admin-edit-button"
-                            onClick={() => selectProductToEdit(product)}
-                          >
-                            Edit
-                          </button>
-                        ) : (
-                          <button
-                            className="admin-delete-button"
-                            onClick={() => void deleteProduct(product)}
-                            disabled={deletingProductId === product.id}
-                          >
-                            {deletingProductId === product.id
-                              ? "Deleting..."
-                              : "Delete"}
-                          </button>
+      {activeView === "orders" || !canManageProducts ? (
+        <section className="admin-orders" aria-labelledby="admin-orders-title">
+          <h2 id="admin-orders-title">{t("orders")}</h2>
+          {ordersError && (
+            <p className="admin-orders-message error-text" role="alert">
+              {ordersError}
+            </p>
+          )}
+          {isLoadingOrders ? (
+            <p className="admin-orders-message">{t("loadingOrders")}</p>
+          ) : orders.length === 0 ? (
+            <p className="admin-orders-message">{t("noOrders")}</p>
+          ) : (
+            <div className="admin-order-list">
+              {orders.map((order) => (
+                <article
+                  className={`admin-order ${
+                    order.isChecked ? "" : "is-unchecked"
+                  } ${openedOrderId === order.id ? "is-open" : ""}`}
+                  key={order.id}
+                >
+                  <button
+                    className="admin-order-summary"
+                    type="button"
+                    aria-expanded={openedOrderId === order.id}
+                    onClick={() => void toggleOrderDetails(order)}
+                  >
+                    <span className="admin-order-heading">
+                      <strong>{t("orderNumber", { id: order.id })}</strong>
+                      <time dateTime={order.created_at}>
+                        {formatOrderDate(
+                          order.created_at,
+                          i18n.language.startsWith("ua") ? "uk-UA" : "en-US",
                         )}
-                      </div>
-                    ))
-                  ) : (
-                    <p>No products found</p>
+                      </time>
+                    </span>
+                    <span className="admin-order-state">
+                      {!order.isChecked && (
+                        <span className="admin-order-new">{t("newOrder")}</span>
+                      )}
+                      <span
+                        className={
+                          order.isProcessed ? "admin-order-state-processed" : ""
+                        }
+                      >
+                        {order.isProcessed
+                          ? t("processed")
+                          : t("awaitingProcessing")}
+                      </span>
+                    </span>
+                    <strong>${order.total}</strong>
+                  </button>
+                  {openedOrderId === order.id && (
+                    <div className="admin-order-details">
+                      <dl className="admin-order-recipient">
+                        <div>
+                          <dt>{t("recipient")}</dt>
+                          <dd>{order.recipient_name}</dd>
+                        </div>
+                        <div>
+                          <dt>{t("phone")}</dt>
+                          <dd>{order.phone}</dd>
+                        </div>
+                        <div>
+                          <dt>{t("deliveryAddress")}</dt>
+                          <dd>{order.delivery_address}</dd>
+                        </div>
+                        <div>
+                          <dt>{t("payment")}</dt>
+                          <dd>
+                            {order.payment_method === "card"
+                              ? t("cardPayment")
+                              : t("cashPayment")}
+                          </dd>
+                        </div>
+                      </dl>
+                      <ul className="admin-order-items">
+                        {order.items.map((item, index) => (
+                          <li key={`${item.product_id}-${index}`}>
+                            <span>
+                              <strong>{item.title}</strong>
+                              <small>
+                                ${item.unit_price} ×{" "}
+                                {t("quantityShort", { count: item.quantity })}
+                              </small>
+                            </span>
+                            <strong>${item.unit_price * item.quantity}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                      {order.isProcessed && order.processedAt && (
+                        <div className="admin-order-audit">
+                          <span>
+                            {t("processedAt")}:{" "}
+                            {formatOrderDate(
+                              order.processedAt,
+                              i18n.language.startsWith("ua")
+                                ? "uk-UA"
+                                : "en-US",
+                            )}
+                          </span>
+                          <span>
+                            {t("processedBy")}:{" "}
+                            {order.processedBy || t("unknown")}
+                          </span>
+                        </div>
+                      )}
+                      {!order.isProcessed && (
+                        <button
+                          className="admin-order-processed"
+                          type="button"
+                          onClick={() => void markOrderProcessed(order)}
+                        >
+                          {t("orderProcessed")}
+                        </button>
+                      )}
+                    </div>
                   )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : activeView === "roles" && role === "admin" ? (
+        <section className="admin-orders admin-role-panel">
+          <h2>{t("manageRoles")}</h2>
+          <form className="admin-role-form" onSubmit={assignUserRole}>
+            <div className="admin-field">
+              <label htmlFor="role-user-email">{t("userEmail")}</label>
+              <input
+                id="role-user-email"
+                type="email"
+                autoComplete="email"
+                value={roleEmail}
+                onChange={(event) => setRoleEmail(event.target.value)}
+                required
+              />
+            </div>
+            <div className="admin-field">
+              <label htmlFor="role-selection">{t("userRole")}</label>
+              <select
+                id="role-selection"
+                value={roleToAssign}
+                onChange={(event) =>
+                  setRoleToAssign(event.target.value as "manager" | "user")
+                }
+              >
+                <option value="manager">{t("managerRole")}</option>
+                <option value="user">{t("userRole")}</option>
+              </select>
+            </div>
+            {roleError && (
+              <p className="error-text" role="alert">
+                {roleError}
+              </p>
+            )}
+            {roleFeedback && (
+              <p className="admin-role-success" role="status">
+                {roleFeedback}
+              </p>
+            )}
+            <div className="admin-modal-actions">
+              <button type="submit" disabled={isAssigningRole}>
+                {isAssigningRole ? t("saving") : t("changeRole")}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
+        <>
+          <div className="admin-page-top admin-product-actions">
+            <button onClick={() => openModal("add")}>{t("addProduct")}</button>
+            <button onClick={() => openModal("edit")}>
+              {t("editProduct")}
+            </button>
+            <button onClick={() => openModal("remove")}>
+              {t("removeProduct")}
+            </button>
+          </div>
+          {isOpen && (
+            <div className="admin-modal-backdrop">
+              <div className="admin-modal">
+                <h3>
+                  {mode === "add"
+                    ? t("addProduct")
+                    : mode === "edit"
+                    ? t("editProduct")
+                    : t("removeProduct")}
+                </h3>
+
+                {mode === "remove" || (mode === "edit" && !selectedProduct) ? (
+                  <div className="admin-remove-content">
+                    <label htmlFor="product-search">
+                      {mode === "edit"
+                        ? t("chooseProductToEdit")
+                        : t("searchProductName")}
+                    </label>
+                    <input
+                      id="product-search"
+                      type="search"
+                      value={productSearch}
+                      onChange={(event) => setProductSearch(event.target.value)}
+                      placeholder={t("productName")}
+                    />
+
+                    <div className="admin-product-list">
+                      {loadingProducts ? (
+                        <p>{t("loadingProductsList")}</p>
+                      ) : filteredProducts.length > 0 ? (
+                        filteredProducts.map((product) => (
+                          <div className="admin-product-row" key={product.id}>
+                            <img src={product.imageUrl} alt="" />
+                            <div className="admin-product-details">
+                              <strong>{product.title}</strong>
+                              <span>{product.category}</span>
+                            </div>
+                            {mode === "edit" ? (
+                              <button
+                                className="admin-edit-button"
+                                onClick={() => selectProductToEdit(product)}
+                              >
+                                {t("edit")}
+                              </button>
+                            ) : (
+                              <button
+                                className="admin-delete-button"
+                                onClick={() => void deleteProduct(product)}
+                                disabled={deletingProductId === product.id}
+                              >
+                                {deletingProductId === product.id
+                                  ? t("deleting")
+                                  : t("delete")}
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <p>{t("noProductsFound")}</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="admin-field">
+                      <label htmlFor="product-title">{t("title")}</label>
+                      <input
+                        id="product-title"
+                        type="text"
+                        value={form.title}
+                        onChange={(e) =>
+                          handleInputChange("title", e.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="admin-field">
+                      <label htmlFor="product-description">
+                        {t("description")}
+                      </label>
+                      <textarea
+                        id="product-description"
+                        value={form.description}
+                        onChange={(e) =>
+                          handleInputChange("description", e.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="admin-field">
+                      <label htmlFor="product-price">{t("price")}</label>
+                      <input
+                        id="product-price"
+                        type="number"
+                        min="0"
+                        value={form.price}
+                        onChange={(e) =>
+                          handleInputChange("price", Number(e.target.value))
+                        }
+                      />
+                    </div>
+
+                    <div className="admin-field">
+                      <label htmlFor="product-discount">
+                        {t("discountPercent")}
+                      </label>
+                      <input
+                        id="product-discount"
+                        type="number"
+                        min="0"
+                        value={form.discount}
+                        onChange={(e) =>
+                          handleInputChange("discount", Number(e.target.value))
+                        }
+                      />
+                    </div>
+
+                    <div className="admin-field">
+                      <label htmlFor="product-count">{t("countInStock")}</label>
+                      <input
+                        id="product-count"
+                        type="number"
+                        min="0"
+                        value={form.countInStock}
+                        onChange={(e) =>
+                          handleInputChange(
+                            "countInStock",
+                            Number(e.target.value),
+                          )
+                        }
+                      />
+                    </div>
+
+                    <div className="admin-field">
+                      <label htmlFor="product-category">{t("category")}</label>
+                      <select
+                        id="product-category"
+                        value={
+                          categoryMode === "new"
+                            ? "add-new-category"
+                            : form.category
+                        }
+                        onChange={(e) => handleCategoryChange(e.target.value)}
+                      >
+                        <option value="add-new-category">
+                          {t("addNewCategory")}
+                        </option>
+                        {existingCategories.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+
+                      {categoryMode === "new" && (
+                        <input
+                          type="text"
+                          placeholder={t("newCategoryName")}
+                          value={form.category}
+                          onChange={(e) =>
+                            handleInputChange("category", e.target.value)
+                          }
+                          className="new-category-input"
+                        />
+                      )}
+                    </div>
+
+                    <div className="admin-field">
+                      <label>{t("image")}</label>
+                      <div
+                        className={`drop-zone ${isDragOver ? "drag-over" : ""}`}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          setIsDragOver(true);
+                        }}
+                        onDragLeave={() => setIsDragOver(false)}
+                        onDrop={handleDrop}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        {form.image ? (
+                          <span>{form.image.name}</span>
+                        ) : (
+                          <span>{t("dropOrSelectImage")}</span>
+                        )}
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          hidden
+                          onChange={(e) =>
+                            handleFileSelection(e.target.files?.[0] ?? null)
+                          }
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className="admin-modal-actions">
+                  {mode === "edit" && selectedProduct && (
+                    <button
+                      className="admin-back-button"
+                      onClick={() => {
+                        setSelectedProduct(null);
+                        setForm(initialForm);
+                        setCategoryMode("new");
+                      }}
+                      disabled={loading}
+                    >
+                      {t("backToList")}
+                    </button>
+                  )}
+                  {mode === "add" && (
+                    <button onClick={addNewProduct} disabled={loading}>
+                      {loading ? t("uploading") : t("saveProduct")}
+                    </button>
+                  )}
+                  {mode === "edit" && selectedProduct && (
+                    <button onClick={updateProduct} disabled={loading}>
+                      {loading ? t("saving") : t("saveChanges")}
+                    </button>
+                  )}
+                  <button onClick={handleModalClose}>{t("close")}</button>
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="admin-field">
-                  <label htmlFor="product-title">Title</label>
-                  <input
-                    id="product-title"
-                    type="text"
-                    value={form.title}
-                    onChange={(e) => handleInputChange("title", e.target.value)}
-                  />
-                </div>
-
-                <div className="admin-field">
-                  <label htmlFor="product-description">Description</label>
-                  <textarea
-                    id="product-description"
-                    value={form.description}
-                    onChange={(e) =>
-                      handleInputChange("description", e.target.value)
-                    }
-                  />
-                </div>
-
-                <div className="admin-field">
-                  <label htmlFor="product-price">Price</label>
-                  <input
-                    id="product-price"
-                    type="number"
-                    min="0"
-                    value={form.price}
-                    onChange={(e) =>
-                      handleInputChange("price", Number(e.target.value))
-                    }
-                  />
-                </div>
-
-                <div className="admin-field">
-                  <label htmlFor="product-discount">Discount %</label>
-                  <input
-                    id="product-discount"
-                    type="number"
-                    min="0"
-                    value={form.discount}
-                    onChange={(e) =>
-                      handleInputChange("discount", Number(e.target.value))
-                    }
-                  />
-                </div>
-
-                <div className="admin-field">
-                  <label htmlFor="product-count">Count in stock</label>
-                  <input
-                    id="product-count"
-                    type="number"
-                    min="0"
-                    value={form.countInStock}
-                    onChange={(e) =>
-                      handleInputChange("countInStock", Number(e.target.value))
-                    }
-                  />
-                </div>
-
-                <div className="admin-field">
-                  <label htmlFor="product-category">Category</label>
-                  <select
-                    id="product-category"
-                    value={
-                      categoryMode === "new"
-                        ? "add-new-category"
-                        : form.category
-                    }
-                    onChange={(e) => handleCategoryChange(e.target.value)}
-                  >
-                    <option value="add-new-category">Add new category</option>
-                    {existingCategories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-
-                  {categoryMode === "new" && (
-                    <input
-                      type="text"
-                      placeholder="New category name"
-                      value={form.category}
-                      onChange={(e) =>
-                        handleInputChange("category", e.target.value)
-                      }
-                      className="new-category-input"
-                    />
-                  )}
-                </div>
-
-                <div className="admin-field">
-                  <label>Image</label>
-                  <div
-                    className={`drop-zone ${isDragOver ? "drag-over" : ""}`}
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      setIsDragOver(true);
-                    }}
-                    onDragLeave={() => setIsDragOver(false)}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {form.image ? (
-                      <span>{form.image.name}</span>
-                    ) : (
-                      <span>Drag and drop image here or click to select</span>
-                    )}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      onChange={(e) =>
-                        handleFileSelection(e.target.files?.[0] ?? null)
-                      }
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="admin-modal-actions">
-              {mode === "edit" && selectedProduct && (
-                <button
-                  className="admin-back-button"
-                  onClick={() => {
-                    setSelectedProduct(null);
-                    setForm(initialForm);
-                    setCategoryMode("new");
-                  }}
-                  disabled={loading}
-                >
-                  Back to list
-                </button>
-              )}
-              {mode === "add" && (
-                <button onClick={addNewProduct} disabled={loading}>
-                  {loading ? "Uploading..." : "Save Product"}
-                </button>
-              )}
-              {mode === "edit" && selectedProduct && (
-                <button onClick={updateProduct} disabled={loading}>
-                  {loading ? "Saving..." : "Save Changes"}
-                </button>
-              )}
-              <button onClick={handleModalClose}>Close</button>
             </div>
-          </div>
-        </div>
+          )}
+        </>
       )}
     </div>
   );

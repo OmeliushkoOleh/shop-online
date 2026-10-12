@@ -8,10 +8,6 @@
     height: 300px;
   }
 
-  button {
-    width: 80px;
-    height: 30px;
-  }
   .description,
   .img-info,
   h1,
@@ -19,6 +15,38 @@
   button {
     margin-left: 10px;
   }
+
+  button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #1e88e5;
+    color: #fff;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+  }
+
+  button:hover {
+    background: #1976d2;
+  }
+
+  button:active {
+    transform: scale(0.98);
+  }
+
+  button:focus-visible {
+    outline: 2px solid #145ca8;
+    outline-offset: 2px;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
 }
 @media (max-width: 600px) {
   .full-product-page h1 {
@@ -49,11 +77,6 @@
   .img-info img {
     width: 100px;
     height: 100px;
-  }
-
-  button {
-    width: 30px;
-    height: 20px;
   }
 }
 

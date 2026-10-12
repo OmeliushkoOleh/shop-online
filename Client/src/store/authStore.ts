@@ -1,5 +1,8 @@
 import { create } from "zustand";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
+import { useCartStore } from "./useCartStore";
+import { useFavoriteStore } from "./useFavoriteStore";
+import type { ICartItem, IFavoriteItem } from "../types";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -38,6 +41,40 @@ type AuthState = {
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { persistSession: true, autoRefreshToken: true },
 });
+
+const clearShoppingData = () => {
+  useCartStore.getState().changeCart([]);
+  useFavoriteStore.getState().changeFavorite([]);
+  localStorage.removeItem("shopping-cart-storage");
+  localStorage.removeItem("currentFavorite");
+};
+
+const loadShoppingData = async (userId: string, accessToken: string) => {
+  clearShoppingData();
+
+  try {
+    const response = await fetch("http://localhost:5000/get_my_shopping_data", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const result: {
+      cart?: ICartItem[];
+      favorite?: IFavoriteItem[];
+      error?: string;
+    } = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.error ?? "Не удалось загрузить корзину и избранное",
+      );
+    }
+    if (localStorage.getItem("userId") !== userId) return;
+
+    useCartStore.getState().changeCart(result.cart ?? []);
+    useFavoriteStore.getState().changeFavorite(result.favorite ?? []);
+  } catch (error) {
+    console.error("Ошибка загрузки корзины и избранного:", error);
+  }
+};
 
 const syncProfile = async (
   userId: string,
@@ -138,8 +175,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       throw profileError;
     }
 
-    set({ user: data.user, loading: false });
     localStorage.setItem("userId", data.user.id);
+    if (data.session) {
+      await loadShoppingData(data.user.id, data.session.access_token);
+    }
+    set({ user: data.user, loading: false });
     return data;
   },
 
@@ -166,13 +206,16 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       .eq("id", data.user.id)
       .single();
 
+    localStorage.setItem("userId", data.user.id);
+    clearShoppingData();
+    if (data.session) {
+      await loadShoppingData(data.user.id, data.session.access_token);
+    }
     set({
       user: data.user,
       role: profile?.role ?? "user",
       loading: false,
     });
-
-    localStorage.setItem("userId", data.user.id);
     return data;
   },
 
@@ -184,9 +227,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       throw error;
     }
     set({ user: null, role: "user", loading: false });
-    localStorage.setItem("userId", "null");
-    localStorage.setItem("shopping-cart-storage", "null");
-    localStorage.setItem("currentFavorite", "null");
+    useCartStore.getState().changeCart([]);
+    useFavoriteStore.getState().changeFavorite([]);
+    localStorage.removeItem("userId");
+    localStorage.removeItem("shopping-cart-storage");
+    localStorage.removeItem("currentFavorite");
   },
 
   initializeAuth: async () => {
@@ -198,6 +243,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     const currentUser = session?.user ?? null;
 
     if (currentUser) {
+      localStorage.setItem("userId", currentUser.id);
+      if (session?.access_token) {
+        await loadShoppingData(currentUser.id, session.access_token);
+      }
       const { data: profile } = await supabase
         .from("profiles")
         .select("role")
@@ -210,6 +259,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         loading: false,
       });
     } else {
+      clearShoppingData();
+      localStorage.removeItem("userId");
       set({ user: null, role: "user", loading: false });
     }
 
@@ -217,6 +268,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       const userChange = session?.user ?? null;
 
       if (userChange) {
+        localStorage.setItem("userId", userChange.id);
+        if (session?.access_token) {
+          await loadShoppingData(userChange.id, session.access_token);
+        }
         const { data: profile } = await supabase
           .from("profiles")
           .select("role")
@@ -229,6 +284,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
           loading: false,
         });
       } else {
+        clearShoppingData();
+        localStorage.removeItem("userId");
         set({ user: null, role: "user", loading: false });
       }
     });

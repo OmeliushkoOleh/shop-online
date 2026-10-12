@@ -26,8 +26,9 @@ export const useCartStore = create<ICartState>()(
       changeCart: (newData) => set({ cartItems: newData }),
 
       addNewProductToCart: async (id) => {
+        const userId = localStorage.getItem("userId");
         const { isFetched } = get();
-        if (isFetched) return;
+        if (!userId || userId === "null" || isFetched) return;
 
         set({ isFetched: true });
         try {
@@ -36,7 +37,7 @@ export const useCartStore = create<ICartState>()(
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               productId: id,
-              userId: JSON.stringify(localStorage.getItem("userId")),
+              userId,
               quantity: 1,
               newItem: "new",
             }),
@@ -45,7 +46,9 @@ export const useCartStore = create<ICartState>()(
           if (!response.ok) throw new Error("Ошибка при добавлении в корзину");
 
           const result = await response.json();
-          get().changeCart(result.data);
+          if (localStorage.getItem("userId") === userId) {
+            get().changeCart(result.data);
+          }
         } catch (error) {
           console.error(error);
         } finally {
@@ -59,9 +62,12 @@ export const useCartStore = create<ICartState>()(
         currentQuantity,
         countInStock,
       ) => {
+        const userId = localStorage.getItem("userId");
         const { isFetched } = get();
 
         if (
+          !userId ||
+          userId === "null" ||
           action + currentQuantity < 1 ||
           action + currentQuantity > countInStock ||
           isFetched
@@ -77,7 +83,7 @@ export const useCartStore = create<ICartState>()(
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               productId: id,
-              userId: JSON.stringify(localStorage.getItem("userId")),
+              userId,
               quantity: action,
             }),
           });
@@ -85,7 +91,9 @@ export const useCartStore = create<ICartState>()(
           if (!response.ok) throw new Error("Ошибка при добавлении в корзину");
 
           const result = await response.json();
-          get().changeCart(result.data);
+          if (localStorage.getItem("userId") === userId) {
+            get().changeCart(result.data);
+          }
         } catch (error) {
           console.error(error);
         } finally {
@@ -94,8 +102,9 @@ export const useCartStore = create<ICartState>()(
       },
 
       deleteAllThisProductFromCart: async (id) => {
+        const userId = localStorage.getItem("userId");
         const { isFetched } = get();
-        if (isFetched) return;
+        if (!userId || userId === "null" || isFetched) return;
 
         set({ isFetched: true });
 
@@ -107,7 +116,7 @@ export const useCartStore = create<ICartState>()(
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 cartProductId: id,
-                userId: JSON.stringify(localStorage.getItem("userId")),
+                userId,
               }),
             },
           );
@@ -115,7 +124,9 @@ export const useCartStore = create<ICartState>()(
           if (!response.ok) throw new Error("Ошибка при удалении из корзины");
 
           const result = await response.json();
-          get().changeCart(result.data);
+          if (localStorage.getItem("userId") === userId) {
+            get().changeCart(result.data);
+          }
         } catch (error) {
           console.error(error);
         } finally {

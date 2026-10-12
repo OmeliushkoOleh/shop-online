@@ -2,8 +2,11 @@ import "./HomePage.css";
 import ProductCard from "../../components/ProductCard";
 import { useEffect, useState } from "react";
 import type { IProduct } from "../../types";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 const HomePage = () => {
+  const { t } = useTranslation();
   const [initialProducts, setInitialProducts] = useState<IProduct[]>([]);
   useEffect(() => {
     fetch(`http://localhost:5000/get_initial_products`)
@@ -18,34 +21,22 @@ const HomePage = () => {
   return (
     <div className="HomePage">
       <div>
-        <h1>Aboute us</h1> lorem Lorem ipsum dolor sit amet, consectetur
-        adipisicing elit. Adipisci harum quia aspernatur laborum assumenda
-        expedita ullam nemo, quae eius modi, ipsa ratione dolorem dicta eligendi
-        eaque unde omnis sequi quis. Lorem, ipsum dolor sit amet consectetur
-        adipisicing elit. Fugiat qui dolores repudiandae nulla, nam facere quasi
-        corporis beatae alias aut ratione rem eius quod deleniti voluptatum,
-        excepturi placeat impedit consectetur.
+        <h1>{t("aboutUs")}</h1>
+        {t("aboutUsText")}
       </div>
       <div>
-        <h1>Some info</h1> lorem Lorem ipsum dolor sit amet, consectetur
-        adipisicing elit. Adipisci harum quia aspernatur laborum assumenda
-        expedita ullam nemo, quae eius modi, ipsa ratione dolorem dicta eligendi
-        eaque unde omnis sequi quis. Lorem, ipsum dolor sit amet consectetur
-        adipisicing elit. Fugiat qui dolores repudiandae nulla, nam facere quasi
-        corporis beatae alias aut ratione rem eius quod deleniti voluptatum,
-        excepturi placeat impedit consectetur.
+        <h1>{t("shopInfo")}</h1>
+        {t("shopInfoText")}
       </div>
       <div>
-        <h1>Other info</h1> lorem Lorem ipsum dolor sit amet, consectetur
-        adipisicing elit. Adipisci harum quia aspernatur laborum assumenda
-        expedita ullam nemo, quae eius modi, ipsa ratione dolorem dicta eligendi
-        eaque unde omnis sequi quis. Lorem, ipsum dolor sit amet consectetur
-        adipisicing elit. Fugiat qui dolores repudiandae nulla, nam facere quasi
-        corporis beatae alias aut ratione rem eius quod deleniti voluptatum,
-        excepturi placeat impedit consectetur.
+        <h1>{t("otherInfo")}</h1>
+        {t("otherInfoText")}
       </div>
+      <Link className="link home-products-cta" to="/products">
+        <div className="to-product-page">{t("goToProducts")}</div>
+      </Link>
       <div className="recomended-products">
-        {initialProducts.length > 0 ? <h2>Discount Products</h2> : ""}
+        {initialProducts.length > 0 ? <h2>{t("discountProducts")}</h2> : ""}
         <div className="initial-products-container">
           {initialProducts.length > 0 ? (
             initialProducts.map((item) => (
@@ -53,7 +44,7 @@ const HomePage = () => {
             ))
           ) : (
             <div>
-              <h1>Loading...</h1>
+              <h1>{t("loading")}</h1>
             </div>
           )}
         </div>

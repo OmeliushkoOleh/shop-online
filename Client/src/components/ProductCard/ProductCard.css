@@ -5,7 +5,7 @@
   width: 300px;
   height: 200px;
   display: flex;
-  margin: 15px;
+  margin: 10px;
   flex-direction: row;
   border-radius: 5px;
 }
@@ -94,9 +94,10 @@ body.light .product-card {
   margin-right: 5px;
 }
 .product-card:has(.out-of-stock) {
-  filter: grayscale(0.8) !important;
+  filter: grayscale(0.6) !important;
 }
 .out-of-stock {
+  text-align: center;
   margin: 5px;
   font-size: 20px;
   color: red;

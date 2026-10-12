@@ -21,8 +21,9 @@ export const useFavoriteStore = create<IFavoriteState>()(
       },
 
       addToFavorite: async (productId) => {
+        const userId = localStorage.getItem("userId");
         const { isFetched } = get();
-        if (isFetched) return;
+        if (!userId || userId === "null" || isFetched) return;
 
         set({ isFetched: true });
 
@@ -34,7 +35,7 @@ export const useFavoriteStore = create<IFavoriteState>()(
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 productId: productId,
-                userId: localStorage.getItem("userId"),
+                userId,
               }),
             },
           );
@@ -43,7 +44,9 @@ export const useFavoriteStore = create<IFavoriteState>()(
             throw new Error("Ошибка при добавлении в избранное");
 
           const result = await response.json();
-          set({ favorite: result.data });
+          if (localStorage.getItem("userId") === userId) {
+            set({ favorite: result.data });
+          }
         } catch (error) {
           console.error("Ошибка addToFavorite:", error);
         } finally {
@@ -52,8 +55,9 @@ export const useFavoriteStore = create<IFavoriteState>()(
       },
 
       deleteFromFavorite: async (favoriteId) => {
+        const userId = localStorage.getItem("userId");
         const { isFetched } = get();
-        if (isFetched) return;
+        if (!userId || userId === "null" || isFetched) return;
 
         set({ isFetched: true });
 
@@ -65,7 +69,7 @@ export const useFavoriteStore = create<IFavoriteState>()(
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 favoriteProductId: favoriteId,
-                userId: localStorage.getItem("userId"),
+                userId,
               }),
             },
           );
@@ -74,7 +78,9 @@ export const useFavoriteStore = create<IFavoriteState>()(
             throw new Error("Ошибка при удалении из избранного");
 
           const result = await response.json();
-          set({ favorite: result.data });
+          if (localStorage.getItem("userId") === userId) {
+            set({ favorite: result.data });
+          }
         } catch (error) {
           console.error("Ошибка deleteFromFavorite:", error);
         } finally {
