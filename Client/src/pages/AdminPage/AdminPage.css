@@ -219,7 +219,7 @@ body.dark .admin-order-summary:hover {
   border: 1px solid #c8dcff;
   border-radius: 999px;
   background: #eaf2ff;
-  color: #1459b8;
+  color: red;
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -234,7 +234,6 @@ body.dark .admin-order-items small {
 body.dark .admin-order-new {
   border-color: #405b7a;
   background: #293c54;
-  color: red;
 }
 
 .admin-order-details {

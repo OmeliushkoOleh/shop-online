@@ -54,8 +54,7 @@ const ProductsPage = () => {
     minLimit,
     maxLimit,
   ]);
-
-  const itemsPerPage = 6;
+  const [itemsPerPage, setItemsPerPage] = useState<number>(8);
 
   const handlePage = (page: number | string, arrow?: string) => {
     if (page === "...") {

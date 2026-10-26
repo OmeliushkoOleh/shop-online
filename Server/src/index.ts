@@ -971,7 +971,6 @@ app.post("/add_to_cart", async (req, res) => {
         .status(200)
         .json({ message: "Количество товара обновлено", data: fullCart });
     } else {
-      // 3. Если товара еще нет в корзине, создаем новую запись (количество по дефолту 1)
       const { error } = await supabase
         .from("cart_items")
         .insert([{ user_id: userId, product_id: productId }]);
