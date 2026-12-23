@@ -76,19 +76,24 @@ const CartPage = () => {
         throw new Error(t("checkoutSignInRequired"));
       }
 
-      const response = await fetch("http://localhost:5000/validate_order", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:5000"
+        }/validate_order`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            items: cart.map(({ product_id, quantity }) => ({
+              productId: product_id,
+              quantity,
+            })),
+          }),
         },
-        body: JSON.stringify({
-          items: cart.map(({ product_id, quantity }) => ({
-            productId: product_id,
-            quantity,
-          })),
-        }),
-      });
+      );
       const result: {
         error?: string;
         unavailableItems?: UnavailableCartItem[];
@@ -131,23 +136,28 @@ const CartPage = () => {
         throw new Error(t("sessionExpired"));
       }
 
-      const response = await fetch("http://localhost:5000/create_order", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:5000"
+        }/create_order`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            items: cart.map(({ product_id, quantity }) => ({
+              productId: product_id,
+              quantity,
+            })),
+            recipientName: formData.get("recipientName"),
+            phone: formData.get("phone"),
+            deliveryAddress: formData.get("deliveryAddress"),
+            paymentMethod: formData.get("paymentMethod"),
+          }),
         },
-        body: JSON.stringify({
-          items: cart.map(({ product_id, quantity }) => ({
-            productId: product_id,
-            quantity,
-          })),
-          recipientName: formData.get("recipientName"),
-          phone: formData.get("phone"),
-          deliveryAddress: formData.get("deliveryAddress"),
-          paymentMethod: formData.get("paymentMethod"),
-        }),
-      });
+      );
       const result: {
         orderId?: number;
         error?: string;

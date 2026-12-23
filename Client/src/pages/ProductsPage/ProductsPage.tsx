@@ -75,7 +75,11 @@ const ProductsPage = () => {
   };
 
   useEffect(() => {
-    fetch(`http://localhost:5000/get_all_products`)
+    fetch(
+      `${
+        import.meta.env.VITE_API_URL || "http://localhost:5000"
+      }/get_all_products`,
+    )
       .then((response) => {
         return response.json();
       })

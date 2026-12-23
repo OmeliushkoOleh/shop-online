@@ -53,9 +53,14 @@ const loadShoppingData = async (userId: string, accessToken: string) => {
   clearShoppingData();
 
   try {
-    const response = await fetch("http://localhost:5000/get_my_shopping_data", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const response = await fetch(
+      `${
+        import.meta.env.VITE_API_URL || "http://localhost:5000"
+      }/get_my_shopping_data`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
     const result: {
       cart?: ICartItem[];
       favorite?: IFavoriteItem[];

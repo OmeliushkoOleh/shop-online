@@ -117,9 +117,14 @@ const AdminPage = () => {
         } = await supabase.auth.getSession();
         if (!session) throw new Error(t("adminSignInRequired"));
 
-        const response = await fetch("http://localhost:5000/admin/orders", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
+        const response = await fetch(
+          `${
+            import.meta.env.VITE_API_URL || "http://localhost:5000"
+          }/admin/orders`,
+          {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          },
+        );
         const result: { orders?: AdminOrder[]; error?: string } =
           await response.json();
         if (!response.ok) {
@@ -151,7 +156,11 @@ const AdminPage = () => {
   useEffect(() => {
     const loadCategories = async () => {
       try {
-        const response = await fetch("http://localhost:5000/get_categories");
+        const response = await fetch(
+          `${
+            import.meta.env.VITE_API_URL || "http://localhost:5000"
+          }/get_categories`,
+        );
         if (!response.ok) {
           throw new Error(t("categoriesLoadFailed"));
         }
@@ -174,7 +183,11 @@ const AdminPage = () => {
     const loadProducts = async () => {
       setLoadingProducts(true);
       try {
-        const response = await fetch("http://localhost:5000/get_all_products");
+        const response = await fetch(
+          `${
+            import.meta.env.VITE_API_URL || "http://localhost:5000"
+          }/get_all_products`,
+        );
         if (!response.ok) {
           throw new Error(t("productLoadFailed"));
         }
@@ -287,13 +300,18 @@ const AdminPage = () => {
         throw new Error(t("adminSignInRequired"));
       }
 
-      const response = await fetch("http://localhost:5000/add_product", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:5000"
+        }/add_product`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: productData,
         },
-        body: productData,
-      });
+      );
       const result = await response.json();
 
       if (!response.ok) {
@@ -341,13 +359,18 @@ const AdminPage = () => {
         throw new Error(t("adminSignInRequired"));
       }
 
-      const response = await fetch("http://localhost:5000/update_product", {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:5000"
+        }/update_product`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: productData,
         },
-        body: productData,
-      });
+      );
       const updatedProduct: IProduct & { error?: string } =
         await response.json();
 
@@ -386,14 +409,19 @@ const AdminPage = () => {
         throw new Error(t("adminSignInRequired"));
       }
 
-      const response = await fetch("http://localhost:5000/delete_product", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:5000"
+        }/delete_product`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ productId: product.id }),
         },
-        body: JSON.stringify({ productId: product.id }),
-      });
+      );
       const result = await response.json();
 
       if (!response.ok) {
@@ -428,7 +456,9 @@ const AdminPage = () => {
     if (!session) throw new Error(t("adminSignInRequired"));
 
     const response = await fetch(
-      `http://localhost:5000/admin/orders/${orderId}`,
+      `${
+        import.meta.env.VITE_API_URL || "http://localhost:5000"
+      }/admin/orders/${orderId}`,
       {
         method: "PATCH",
         headers: {
@@ -499,14 +529,19 @@ const AdminPage = () => {
       } = await supabase.auth.getSession();
       if (!session) throw new Error(t("adminSignInRequired"));
 
-      const response = await fetch("http://localhost:5000/admin/users/role", {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_URL || "http://localhost:5000"
+        }/admin/users/role`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email: normalizedEmail, role: roleToAssign }),
         },
-        body: JSON.stringify({ email: normalizedEmail, role: roleToAssign }),
-      });
+      );
 
       if (!response.ok) {
         if (response.status === 404) throw new Error(t("roleUserNotFound"));

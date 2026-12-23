@@ -32,16 +32,21 @@ export const useCartStore = create<ICartState>()(
 
         set({ isFetched: true });
         try {
-          const response = await fetch(`http://localhost:5000/add_to_cart`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              productId: id,
-              userId,
-              quantity: 1,
-              newItem: "new",
-            }),
-          });
+          const response = await fetch(
+            `${
+              import.meta.env.VITE_API_URL || "http://localhost:5000"
+            }/add_to_cart`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                productId: id,
+                userId,
+                quantity: 1,
+                newItem: "new",
+              }),
+            },
+          );
 
           if (!response.ok) throw new Error("Ошибка при добавлении в корзину");
 
@@ -78,15 +83,20 @@ export const useCartStore = create<ICartState>()(
         set({ isFetched: true });
 
         try {
-          const response = await fetch(`http://localhost:5000/add_to_cart`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              productId: id,
-              userId,
-              quantity: action,
-            }),
-          });
+          const response = await fetch(
+            `${
+              import.meta.env.VITE_API_URL || "http://localhost:5000"
+            }/add_to_cart`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                productId: id,
+                userId,
+                quantity: action,
+              }),
+            },
+          );
 
           if (!response.ok) throw new Error("Ошибка при добавлении в корзину");
 
@@ -110,7 +120,9 @@ export const useCartStore = create<ICartState>()(
 
         try {
           const response = await fetch(
-            `http://localhost:5000/delete_all_this_product_from_cart`,
+            `${
+              import.meta.env.VITE_API_URL || "http://localhost:5000"
+            }/delete_all_this_product_from_cart`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },

@@ -9,7 +9,11 @@ const HomePage = () => {
   const { t } = useTranslation();
   const [initialProducts, setInitialProducts] = useState<IProduct[]>([]);
   useEffect(() => {
-    fetch(`http://localhost:5000/get_initial_products`)
+    fetch(
+      `${
+        import.meta.env.VITE_API_URL || "http://localhost:5000"
+      }/get_initial_products`,
+    )
       .then((response) => {
         return response.json();
       })

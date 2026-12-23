@@ -29,7 +29,9 @@ export const useFavoriteStore = create<IFavoriteState>()(
 
         try {
           const response = await fetch(
-            `http://localhost:5000/add_to_favorite`,
+            `${
+              import.meta.env.VITE_API_URL || "http://localhost:5000"
+            }/add_to_favorite`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -63,7 +65,9 @@ export const useFavoriteStore = create<IFavoriteState>()(
 
         try {
           const response = await fetch(
-            `http://localhost:5000/delete_from_favorite`,
+            `${
+              import.meta.env.VITE_API_URL || "http://localhost:5000"
+            }/delete_from_favorite`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },

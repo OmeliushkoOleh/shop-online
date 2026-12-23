@@ -17,7 +17,11 @@ const ProductPage = () => {
   const [productInfo, setProductInfo] = useState<IProduct>();
   const { id } = useParams<{ id: string }>();
   useEffect(() => {
-    fetch(`http://localhost:5000/get_product_info?id=${id}`)
+    fetch(
+      `${
+        import.meta.env.VITE_API_URL || "http://localhost:5000"
+      }/get_product_info?id=${id}`,
+    )
       .then((response) => {
         return response.json();
       })

@@ -23,7 +23,11 @@ export const CustomDropdown = () => {
   };
 
   useEffect(() => {
-    fetch("http://localhost:5000/get_categories")
+    fetch(
+      `${
+        import.meta.env.VITE_API_URL || "http://localhost:5000"
+      }/get_categories`,
+    )
       .then((response) => {
         if (!response.ok) throw new Error(t("networkError"));
         return response.json();

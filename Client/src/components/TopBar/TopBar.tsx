@@ -62,7 +62,9 @@ const TopBar = () => {
         if (!session) return;
 
         const response = await fetch(
-          "http://localhost:5000/admin/orders/unread-count",
+          `${
+            import.meta.env.VITE_API_URL || "http://localhost:5000"
+          }/admin/orders/unread-count`,
           { headers: { Authorization: `Bearer ${session.access_token}` } },
         );
         const result: { count?: number } = await response.json();

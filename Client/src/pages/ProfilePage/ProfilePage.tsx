@@ -60,9 +60,14 @@ const ProfilePage = () => {
         } = await supabase.auth.getSession();
         if (!session) throw new Error(t("checkoutSignInRequired"));
 
-        const response = await fetch("http://localhost:5000/get_my_orders", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
+        const response = await fetch(
+          `${
+            import.meta.env.VITE_API_URL || "http://localhost:5000"
+          }/get_my_orders`,
+          {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          },
+        );
         const result: { orders?: UserOrder[]; error?: string } =
           await response.json();
         if (!response.ok) {
