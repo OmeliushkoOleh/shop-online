@@ -19,7 +19,7 @@
 }
 
 .profile-field {
-  min-height: 40px;
+  min-height: 50px;
   display: flex;
   flex-direction: column;
   gap: 8px;

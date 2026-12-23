@@ -20,7 +20,7 @@
 Серверну частину розроблено на Node.js, а Supabase використано як backend-as-a-service для бази даних і автентифікації.
 
 Технології
-- Frontend: React / JS
+- Frontend: React / JS / TS / CSS / HTML
 - Backend: Node.js
 - База даних: Supabase PostgreSQL
 - Автентифікація: Supabase Auth
